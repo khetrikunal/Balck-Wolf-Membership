@@ -25,7 +25,7 @@ begin
     raise exception 'ASSERT FAILED: over-stock accepted'; exception when others then if sqlerrm like 'ASSERT%' then raise; end if; end;
 
   -- membership purchase: duplicate fulfilment must not double-activate
-  select id into plan from public.membership_plans where name like 'Alpha%';
+  select id into plan from public.membership_plans where name like 'Black Wolf%';
   r := public.prepare_membership_payment(u1, plan, false);
   insert into public.payments (user_id, purpose, membership_id, plan_id, amount, razorpay_order_id)
     values (u1, 'membership_purchase', (r->>'membership_id')::uuid, plan, (r->>'amount')::numeric, 'order_M1') returning id into pay1;
@@ -56,7 +56,7 @@ begin
   perform pg_temp.assert((select status from public.orders where id = (o2->>'order_id')::uuid) = 'paid', 'order paid');
 
   -- refund marks order refunded + membership cancelled on full refund
-  perform public.apply_refund('pay_M1', 799);
+  perform public.apply_refund('pay_M1', 149);
   perform pg_temp.assert((select status from public.memberships where user_id = u1) = 'cancelled', 'membership cancelled on full refund');
   perform pg_temp.assert(not public.is_active_member(u1), 'refunded member loses pricing');
 
@@ -72,9 +72,9 @@ do $$
 declare u uuid := gen_random_uuid(); plan uuid; r jsonb;
 begin
   insert into auth.users (id, email) values (u, 'exp@test.dev');
-  select id into plan from public.membership_plans where name like 'Wolf Pack%';
+  select id into plan from public.membership_plans where name like 'Black Wolf%';
   r := public.prepare_membership_payment(u, plan, false);
-  insert into public.payments (user_id, purpose, membership_id, plan_id, amount, razorpay_order_id) values (u, 'membership_purchase', (r->>'membership_id')::uuid, plan, 499, 'order_E1');
+  insert into public.payments (user_id, purpose, membership_id, plan_id, amount, razorpay_order_id) values (u, 'membership_purchase', (r->>'membership_id')::uuid, plan, 149, 'order_E1');
   perform public.fulfill_payment('order_E1', 'pay_E1');
   perform pg_temp.assert(public.is_active_member(u), 'active before expiry');
   update public.memberships set expires_at = now() - interval '1 day' where user_id = u;
@@ -82,7 +82,7 @@ begin
   perform pg_temp.assert(public.expire_memberships() >= 1, 'expire job flips status');
   -- renewal of an expired membership restarts from now
   r := public.prepare_membership_payment(u, plan, true);
-  insert into public.payments (user_id, purpose, membership_id, plan_id, amount, razorpay_order_id) values (u, 'membership_renewal', (r->>'membership_id')::uuid, plan, 499, 'order_E2');
+  insert into public.payments (user_id, purpose, membership_id, plan_id, amount, razorpay_order_id) values (u, 'membership_renewal', (r->>'membership_id')::uuid, plan, 149, 'order_E2');
   perform public.fulfill_payment('order_E2', 'pay_E2');
   perform pg_temp.assert(public.is_active_member(u), 'active after renewal');
   perform pg_temp.assert((select count(*) from public.memberships where user_id = u) = 1, 'renewal reuses the membership row');

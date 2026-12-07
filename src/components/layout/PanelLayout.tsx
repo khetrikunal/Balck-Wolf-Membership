@@ -27,7 +27,7 @@ export function PanelLayout({ title, items, badge }: { title: string; items: Nav
   return (
     <div className="min-h-screen md:grid md:grid-cols-[250px_1fr]">
       <aside className="hidden border-r border-border bg-card p-4 md:block">
-        <Link to="/" className="mb-6 block"><Logo /></Link>
+        <Link to="/" className="mb-6 block"><Logo size="navbar" /></Link>
         <p className="eyebrow mb-3 px-3">{title}{badge && ` · ${badge}`}</p>
         {links}
         <div className="mt-8 border-t border-border px-3 pt-4 text-xs text-muted-foreground">
@@ -37,7 +37,7 @@ export function PanelLayout({ title, items, badge }: { title: string; items: Nav
       </aside>
       <div>
         <div className="flex items-center justify-between border-b border-border bg-card px-4 py-3 md:hidden">
-          <Logo /><button aria-label="Menu" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
+          <Logo size="navbar" /><button aria-label="Menu" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
         {open && <div className="border-b border-border bg-card p-4 md:hidden">{links}<button className="mt-4 text-xs underline" onClick={signOut}>Sign out</button></div>}
         <main className="p-4 md:p-8"><Outlet /></main>

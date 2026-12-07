@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowRight, Crown, MoveUpRight, Palette } from "lucide-react";
+import { ArrowRight, Crown, MoveUpRight, Palette, ShoppingBag, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProductGrid } from "@/components/product/ProductCard";
-import { Logo } from "@/components/common/Logo";
 import { QueryBoundary } from "@/components/common/States";
 import { fetchBestSellers, fetchCategories, fetchProducts, fetchSetting, fetchTestimonials, subscribeNewsletter } from "@/services/catalog";
 import { errorMessage } from "@/lib/utils";
-import { productImage } from "@/lib/pricing";
 import { publicImageUrl } from "@/lib/supabase";
 
 function Section({ eyebrow, title, to, children }: { eyebrow: string; title: string; to?: string; children: React.ReactNode }) {
@@ -29,6 +27,17 @@ const ProductRail = ({ query, emptyTitle }: { query: ReturnType<typeof useQuery<
   <QueryBoundary query={query} empty={{ title: emptyTitle, hint: "Check back soon." }}>{(d) => <ProductGrid products={d} />}</QueryBoundary>
 );
 
+interface Hotspot {
+  id: string;
+  top: string;
+  left: string;
+  productId: string;
+  productName: string;
+  price: number;
+  image: string;
+  sizes: string[];
+}
+
 export default function Home() {
   const hero = useQuery({ queryKey: ["setting", "hero"], queryFn: () => fetchSetting<{ headline: string; subheadline: string }>("hero") });
   const featured = useQuery({ queryKey: ["products", "featured"], queryFn: () => fetchProducts({ featured: true, limit: 4 }) });
@@ -37,11 +46,12 @@ export default function Home() {
   const exclusive = useQuery({ queryKey: ["products", "exclusive"], queryFn: () => fetchProducts({ exclusive: true, limit: 4 }) });
   const testimonials = useQuery({ queryKey: ["testimonials"], queryFn: fetchTestimonials });
   const categories = useQuery({ queryKey: ["categories"], queryFn: fetchCategories });
-  const categorySamples = useQueries({ queries: (categories.data ?? []).map((category) => ({ queryKey: ["category-sample", category.id], queryFn: () => fetchProducts({ categorySlug: category.slug, limit: 1 }), staleTime: 60_000 })) });
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoEnabled, setVideoEnabled] = useState(false);
+  const [activeHotspot, setActiveHotspot] = useState<Hotspot | null>(null);
+  const heroVideoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const viewport = window.matchMedia("(min-width: 768px)");
@@ -53,106 +63,236 @@ export default function Home() {
     return () => { viewport.removeEventListener("change", update); motion.removeEventListener("change", update); };
   }, []);
 
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (activeHotspot && target && !target.closest('[data-hotspot-popup]') && !target.closest('[data-hotspot-trigger]')) {
+        setActiveHotspot(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [activeHotspot]);
+
   async function subscribe(e: React.FormEvent) {
     e.preventDefault(); setBusy(true);
     try { await subscribeNewsletter(email.trim()); toast.success("You're on the list."); setEmail(""); }
     catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   }
 
+  const allProducts = useQuery({ queryKey: ["products", "all"], queryFn: () => fetchProducts({ limit: 50 }) });
+  
+  const hotspots: Hotspot[] = [
+    {
+      id: "hoodie",
+      top: "35%",
+      left: "50%",
+      productId: "",
+      productName: "Black Wolf Hoodie",
+      price: 2499,
+      image: "/download%20(1).jpg",
+      sizes: ["S", "M", "L", "XL", "XXL"]
+    },
+    {
+      id: "trackpants",
+      top: "68%",
+      left: "50%",
+      productId: "",
+      productName: "Track Pants",
+      price: 1899,
+      image: "/download.jpg",
+      sizes: ["S", "M", "L", "XL", "XXL"]
+    }
+  ];
+
+  const handleHotspotClick = (hotspot: Hotspot, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setActiveHotspot(activeHotspot?.id === hotspot.id ? null : hotspot);
+  };
+
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(price);
+  };
+
   return (
     <>
-      <section className="relative isolate min-h-[calc(100svh-72px)] overflow-hidden border-b border-border">
-        {(!videoEnabled || videoFailed) && <img src="/download.jpg" alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-40 grayscale contrast-125" />}
-        {videoEnabled && !videoFailed && <video className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-50 grayscale contrast-125" autoPlay muted loop playsInline preload="metadata" poster="/download.jpg" aria-hidden="true" tabIndex={-1} onError={() => setVideoFailed(true)}>
-          <source src="/Landing%20Page.mp4" type="video/mp4" />
-        </video>}
-        <div className="red-glow absolute inset-0 -z-10" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/70 to-background/45 md:via-background/65" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background/80 via-transparent to-background/25" />
-        <div className="container grid min-h-[calc(100svh-72px)] items-end gap-10 py-14 md:grid-cols-[1.15fr_.85fr] md:items-center md:py-20">
-          <div className="max-w-2xl pb-4 md:pb-0">
-            <Logo className="mb-5 h-16 w-36 md:mb-7 md:h-20 md:w-44" />
-            <p className="eyebrow mb-5 flex items-center gap-3"><span className="editorial-rule" />Independent by nature</p>
-            <h1 className="max-w-3xl text-[clamp(5rem,15vw,13rem)] leading-[.78] tracking-[-0.025em]">{hero.data?.headline ?? "BLACK WOLF"}</h1>
-            <p className="mt-7 max-w-xl text-base font-medium uppercase leading-7 tracking-[0.12em] text-foreground md:text-lg">Wear your power. Own your identity.</p>
-            <p className="font-accent mt-1 max-w-md text-xl text-foreground/75 md:text-2xl">Made for the uncommon.</p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Button size="lg" className="min-h-12 px-8" asChild><Link to="/shop">Explore collection <MoveUpRight className="h-4 w-4" /></Link></Button>
-              <Button size="lg" variant="outline" className="min-h-12 px-8" asChild><Link to="/about">Our story</Link></Button>
+      <section className="relative isolate min-h-screen overflow-hidden" aria-label="Hero">
+        <div className="absolute inset-0 -z-20">
+          {(!videoEnabled || videoFailed) && (
+            <img 
+              src="/download.jpg" 
+              alt="Black Wolf Campaign" 
+              fetchPriority="high" 
+              className="absolute inset-0 h-full w-full object-cover object-center" 
+            />
+          )}
+          {videoEnabled && !videoFailed && (
+            <video 
+              ref={heroVideoRef}
+              className="absolute inset-0 h-full w-full object-cover object-center" 
+              autoPlay 
+              muted 
+              loop 
+              playsInline 
+              preload="metadata" 
+              poster="/download.jpg" 
+              aria-hidden="true" 
+              tabIndex={-1} 
+              onError={() => setVideoFailed(true)}
+            >
+              <source src="/Landing%20Page.mp4" type="video/mp4" />
+            </video>
+          )}
+        </div>
+        
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-transparent via-black/10 to-black/40" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_70%_45%,rgb(225_6_0/0.12),transparent_60%)]" />
+
+        {hotspots.map((hotspot) => (
+          <button
+            key={hotspot.id}
+            data-hotspot-trigger
+            onClick={(e) => handleHotspotClick(hotspot, e)}
+            className="absolute z-20 transition-all duration-300"
+            style={{ top: hotspot.top, left: hotspot.left, transform: "translate(-50%, -50%)" }}
+            aria-label={`View ${hotspot.productName}`}
+          >
+            <div className="relative">
+              <div className="w-10 h-10 rounded-full border-2 border-white/80 bg-white/10 backdrop-blur-sm flex items-center justify-center animate-pulse">
+                <div className="w-3 h-3 rounded-full bg-white/80" />
+              </div>
+              <div className="absolute inset-0 w-10 h-10 rounded-full border-2 border-white/40 animate-[ping_2s_ease-out_infinite]" />
             </div>
-            <div className="mt-10 flex items-center gap-4 text-sm uppercase tracking-[0.2em] text-muted-foreground">
-              <span className="text-primary">01</span><span className="h-px w-12 bg-border"/><span>New season · 2026</span>
+          </button>
+        ))}
+
+        {activeHotspot && (
+          <div 
+            data-hotspot-popup
+            className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={() => setActiveHotspot(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hotspot-title"
+          >
+            <div className="relative w-full max-w-md bg-white rounded-xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+              <button
+                onClick={(e) => { e.stopPropagation(); setActiveHotspot(null); }}
+                className="absolute right-4 top-4 z-10 w-8 h-8 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center text-black/60 hover:text-black hover:bg-white/20 transition-colors"
+                aria-label="Close product popup"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <div className="aspect-[3/4] relative overflow-hidden">
+                <img 
+                  src={activeHotspot.image} 
+                  alt={activeHotspot.productName} 
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              </div>
+              <div className="p-6">
+                <h3 id="hotspot-title" className="font-display text-2xl font-normal tracking-tight">{activeHotspot.productName}</h3>
+                <p className="mt-2 text-xl font-medium text-black">{formatPrice(activeHotspot.price)}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {activeHotspot.sizes.map((size) => (
+                    <button
+                      key={size}
+                      className="min-w-[40px] h-10 border border-black/20 text-sm font-medium text-black/80 hover:border-black hover:bg-black/5 transition-colors"
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+                <Button 
+                  className="mt-6 w-full" 
+                  size="lg" 
+                  onClick={(e) => { e.stopPropagation(); setActiveHotspot(null); }}
+                  asChild
+                >
+                  <Link to="/shop">View Product <ArrowRight className="h-4 w-4 ml-2" /></Link>
+                </Button>
+              </div>
             </div>
           </div>
-          <div className="hidden self-end justify-self-end pb-12 text-right md:block">
-            <p className="font-accent text-5xl leading-none text-foreground/90">Made for<br/>the uncommon.</p>
-            <p className="mt-4 text-sm uppercase tracking-[0.2em] text-primary">Black Wolf Atelier</p>
+        )}
+
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 z-20">
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              className="min-w-[140px] h-10 text-xs uppercase tracking-[0.15em] border-white/30 text-white hover:bg-white/10 hover:border-white/50 backdrop-blur-sm"
+              asChild
+            >
+              <Link to="/shop?category=winter">SHOP WINTER</Link>
+            </Button>
+            <Button 
+              variant="outline" 
+              className="min-w-[140px] h-10 text-xs uppercase tracking-[0.15em] border-white/30 text-white hover:bg-white/10 hover:border-white/50 backdrop-blur-sm"
+              asChild
+            >
+              <Link to="/shop?new=1">NEW IN</Link>
+            </Button>
+          </div>
+          <div className="flex items-center gap-2 text-white/60 text-[11px] uppercase tracking-[0.2em]">
+            <span className="w-12 h-px bg-white/20" />
+            <span>SCROLL</span>
+            <span className="w-12 h-px bg-white/20" />
           </div>
         </div>
       </section>
 
-      <div className="overflow-hidden border-b border-border bg-ink-2 py-4" aria-label="Strength, confidence, individuality">
-        <div className="marquee-track flex w-max items-center gap-8 whitespace-nowrap font-display text-3xl uppercase tracking-[0.05em] text-transparent [-webkit-text-stroke:1px_rgba(243,239,232,.55)] md:text-4xl" aria-hidden="true">
-          {Array.from({ length: 4 }, (_, i) => <span key={i}>Strength <i className="not-italic text-primary">·</i> Confidence <i className="not-italic text-primary">·</i> Individuality <i className="not-italic text-primary">·</i></span>)}
+      <section className="section container" aria-labelledby="categories-heading">
+        <div className="mb-12 text-center">
+          <h2 id="categories-heading" className="font-display text-5xl md:text-7xl leading-none tracking-tight">Shop by Category</h2>
+          <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">Explore our curated collections of premium streetwear and activewear</p>
         </div>
-      </div>
-
-      {!!categories.data?.length && <section className="section container">
-        <div className="mb-8"><p className="eyebrow mb-3">Explore the edit</p><h2 className="text-5xl leading-none md:text-7xl">Shop by category</h2></div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {categories.data.map((category, index) => {
-            const product = categorySamples[index]?.data?.[0];
-            const image = product ? productImage(product)[0] : undefined;
-            return <Link key={category.id} to={`/shop?category=${encodeURIComponent(category.slug)}`} className="group relative isolate flex aspect-[4/5] min-h-40 items-end overflow-hidden border border-border bg-secondary p-4 transition-colors hover:border-primary/60 md:p-5">
-              {image && <img src={publicImageUrl(image.storage_path)} alt={image.alt ?? `${category.name} product`} loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60 transition-transform duration-500 group-hover:scale-105" />}
-              <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/15 to-transparent" />
-              <span><span className="block text-xs uppercase tracking-[0.18em] text-primary">0{index + 1}</span><span className="mt-1 block font-display text-3xl leading-none md:text-4xl">{category.name}</span><span className="mt-2 block text-sm text-foreground/75">Explore →</span></span>
-            </Link>;
+        
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {categories.data?.map((category) => {
+            const categoryImages: Record<string, string> = {
+              't-shirts': '/M-Armor%20Drop%20Shoulder%20T-Shirts_Sizes_%20S,%20M,%20L,%20XL,%20XXL_Buy%20Now_%20+92%20326%200069694.jpg',
+              'track-pants': '/download.jpg',
+              'hoodies': '/download%20(1).jpg',
+              'oversized-t-shirts': '/Jujutsu%20Kaisen%20Manga%20Gojo%20Satoru%20Graphic%20T-shirt%20Vintage%20Washed%20T%20Shirt%20Men%20Women%20Clothing%20Oversized.jpg',
+            };
+            const imageSrc = categoryImages[category.slug] ?? '/download.jpg';
+            return (
+              <Link
+                key={category.id}
+                to={`/shop?category=${encodeURIComponent(category.slug)}`}
+                className="group relative aspect-[3/4] overflow-hidden transition-all duration-500 hover:shadow-[0_0_40px_rgba(225,6,0,0.15)]"
+              >
+                <img
+                  src={imageSrc}
+                  alt={`${category.name} collection`}
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover transition-all duration-700 group-hover:scale-105 group-hover:brightness-110"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10 transition-opacity duration-500 group-hover:from-black/90" />
+                <div className="relative z-20 p-6 flex flex-col justify-end h-full">
+                  <span className="text-xs uppercase tracking-[0.18em] text-primary mb-2">Shop {category.name}</span>
+                  <h3 className="font-display text-2xl md:text-3xl leading-none text-white">{category.name}</h3>
+                  <p className="mt-2 text-sm text-white/75">Explore collection →</p>
+                </div>
+              </Link>
+            );
           })}
-        </div>
-      </section>}
-
-      <section className="section container">
-        <div className="grid gap-8 md:grid-cols-[.78fr_1.22fr] md:items-end">
-          <div className="space-y-5">
-            <Logo className="h-16 w-36" />
-            <p className="eyebrow">Identity · attitude · intent</p>
-            <h2 className="text-5xl leading-[.92] md:text-7xl">Strength in every detail.</h2>
-          </div>
-          <p className="max-w-2xl pb-1 text-base leading-8 text-muted-foreground md:justify-self-end md:text-lg">BLACK WOLF represents strength, confidence and individuality. Created for those who stand apart, our clothing combines bold identity with timeless style.</p>
-        </div>
-      </section>
-
-      <section className="border-y border-border bg-secondary/70 py-16 md:py-24">
-        <div className="container">
-          <div className="mb-9 flex items-end justify-between md:mb-12">
-            <div><p className="eyebrow mb-3">A visual study · BLACK WOLF</p><h2 className="text-5xl leading-none md:text-7xl">Pieces with presence.</h2></div>
-            <Link to="/shop" className="hidden items-center gap-2 border-b border-primary/50 pb-2 text-[10px] uppercase tracking-[0.18em] transition-colors hover:text-primary md:flex">View the collection <ArrowRight className="h-3.5 w-3.5" /></Link>
-          </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
-            {[
-              { src: "/M-Armor%20Drop%20Shoulder%20T-Shirts_Sizes_%20S,%20M,%20L,%20XL,%20XXL_Buy%20Now_%20+92%20326%200069694.jpg", alt: "Black graphic drop shoulder T-shirt detail", label: "Graphic form", ratio: "aspect-[4/5]" },
-              { src: "/download.jpg", alt: "Dark contemporary clothing store interior", label: "The atmosphere", ratio: "aspect-[4/5] md:mt-12" },
-              { src: "/Jujutsu%20Kaisen%20Manga%20Gojo%20Satoru%20Graphic%20T-shirt%20Vintage%20Washed%20T%20Shirt%20Men%20Women%20Clothing%20Oversized.jpg", alt: "Washed black oversized graphic T-shirt, front and back", label: "Washed cotton", ratio: "aspect-[4/5]" },
-              { src: "/download%20(1).jpg", alt: "Curated streetwear rail in a clothing store", label: "Everyday icons", ratio: "aspect-[4/5] md:mt-12" },
-            ].map((item) => <Link to="/shop" key={item.src} className={`group relative ${item.ratio} overflow-hidden border border-border`}>
-              <img src={item.src} alt={item.alt} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.035] group-hover:grayscale" />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-4 pt-12 md:px-5 md:pb-5"><p className="text-[9px] uppercase tracking-[0.2em] text-primary">BLACK WOLF · EDIT</p><p className="mt-1 font-display text-xl md:text-2xl">{item.label}</p></div>
-            </Link>)}
-          </div>
         </div>
       </section>
 
       <Section eyebrow="The edit · 01" title="Selected pieces" to="/shop"><ProductRail query={featured} emptyTitle="No featured products yet" /></Section>
+      
       <section className="border-y border-border bg-secondary/75">
         <div className="container grid gap-10 py-16 md:grid-cols-[.75fr_1.25fr] md:items-end md:py-24">
           <div><p className="eyebrow mb-3">A study in form · 02</p><h2 className="max-w-sm text-5xl leading-[.9] md:text-7xl">The everyday, considered.</h2></div>
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <p className="max-w-md text-sm leading-7 text-muted-foreground">Quiet confidence in every detail. Discover new-season essentials, designed to move with you and made to hold their place in your wardrobe.</p>
-            <Link to="/track-pants" className="inline-flex shrink-0 items-center gap-2 border-b border-primary/60 pb-2 text-[10px] uppercase tracking-[0.18em] transition-colors hover:text-primary">Discover track pants <ArrowRight className="h-3.5 w-3.5" /></Link>
+            <Link to="/shop?category=track-pants" className="inline-flex shrink-0 items-center gap-2 border-b border-primary/60 pb-2 text-[10px] uppercase tracking-[0.18em] transition-colors hover:text-primary">Discover track pants <ArrowRight className="h-3.5 w-3.5" /></Link>
           </div>
         </div>
       </section>
+      
       <Section eyebrow="Just arrived · 03" title="New season" to="/shop"><ProductRail query={fresh} emptyTitle="No new arrivals yet" /></Section>
       <Section eyebrow="The signature edit" title="Best sellers" to="/shop"><ProductRail query={best} emptyTitle="No best sellers yet" /></Section>
 

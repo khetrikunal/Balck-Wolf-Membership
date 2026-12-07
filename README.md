@@ -11,7 +11,7 @@ React + Vite + TypeScript + Tailwind frontend on **Vercel**; **Supabase** (Postg
 | `src/pages/admin` | Admin dashboard (separate, role-gated, code-split): analytics, products/variants/images, categories, inventory, plans, members, custom requests, quotations, design library, orders, shipping, customers, payments, coupons, reports (+CSV), website settings, roles, audit logs |
 | `supabase/migrations` | `…0001_schema.sql` (all tables), `…0002_functions.sql` (pricing, membership, payment fulfilment, analytics, audit), `…0003_rls.sql` (RLS + storage policies) |
 | `supabase/functions` | `create-payment-order`, `verify-payment`, `razorpay-webhook`, `purchase-membership`, `renew-membership`, `create-product-order` (+ `_shared`) — see `supabase/functions/README.md` |
-| `supabase/seed.sql` | Categories, 3 starter membership plans, shipping/contact/hero settings. **No products are seeded** — add them in Admin. |
+| `supabase/seed.sql` | Categories, 1 starter membership plan (₹149/year), shipping/contact/hero settings. **No products are seeded** — add them in Admin. |
 | `supabase/tests` | SQL test for pricing, idempotent fulfilment, expiry, refunds, QR privacy and RLS isolation |
 | `docs/DEPLOYMENT.md`, `docs/TESTING.md` | Step-by-step deployment and test plan |
 
